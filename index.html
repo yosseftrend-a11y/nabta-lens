@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="/nabta-lens/">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="امشي في المعرض، والنبتة تعرّفك بنفسها.">
+  <meta name="theme-color" content="#123D23">
+
+  <!--
+    Uncomment the tag below to lay the app out underneath the parts of the
+    screen that the device obstructs, such as a display cutout, the rounded
+    corners of the screen, or a home indicator.
+
+    Without it, the browser keeps the app clear of them, and `SafeArea` and
+    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
+    screen, and it is up to the app to keep its own content out of the way,
+    which is what `SafeArea` is for.
+  -->
+  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="نبتة">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>نبتة — دليل معرض النباتات الطبية والعطرية</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body style="background:#123D23;margin:0">
+  <!-- شاشة تحميل لحد ما التطبيق يفتح، ولو حصل خطأ بيظهر مكتوب -->
+  <div id="boot" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#EEF6EF;font:16px/1.6 system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;text-align:center;padding:24px">
+    <div style="width:46px;height:46px;border-radius:50% 0 50% 50%;transform:rotate(-45deg);background:linear-gradient(135deg,#8FD19E,#2F8A4A)"></div>
+    <div style="font-size:22px;font-weight:700">نبتة</div>
+    <div id="boot-msg">جاري تحميل التطبيق…</div>
+    <div style="width:180px;height:4px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden"><div id="boot-bar" style="width:30%;height:100%;background:#F2B705;border-radius:4px;animation:boot 1.2s ease-in-out infinite alternate"></div></div>
+    <div id="boot-err" style="display:none;max-width:420px;font-size:13px;opacity:.85;direction:ltr;word-break:break-word"></div>
+  </div>
+  <style>@keyframes boot{from{margin-left:0}to{margin-left:70%}}</style>
+  <script>
+    (function () {
+      var boot = document.getElementById('boot');
+      window.addEventListener('flutter-first-frame', function () { boot.remove(); });
+      function show(e) {
+        var box = document.getElementById('boot-err');
+        if (!box || !document.getElementById('boot')) return;
+        document.getElementById('boot-msg').textContent = 'حصلت مشكلة في فتح التطبيق. ابعت سكرين شوت للشاشة دي.';
+        box.style.display = 'block';
+        box.textContent = (box.textContent ? box.textContent + ' | ' : '') + String(e && (e.message || e.reason || e)).slice(0, 300) + ' — ' + navigator.userAgent;
+      }
+      window.addEventListener('error', function (e) { show(e.error || e.message); });
+      window.addEventListener('unhandledrejection', function (e) { show(e.reason); });
+      setTimeout(function () {
+        if (document.getElementById('boot')) document.getElementById('boot-msg').textContent = 'التحميل واخد وقت… لو النت بطيء استنى شوية.';
+      }, 20000);
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
