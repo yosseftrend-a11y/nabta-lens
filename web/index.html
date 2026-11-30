@@ -46,14 +46,33 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body style="background:#123D23;margin:0">
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <!-- شاشة تحميل لحد ما التطبيق يفتح، ولو حصل خطأ بيظهر مكتوب -->
+  <div id="boot" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#EEF6EF;font:16px/1.6 system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;text-align:center;padding:24px">
+    <div style="width:46px;height:46px;border-radius:50% 0 50% 50%;transform:rotate(-45deg);background:linear-gradient(135deg,#8FD19E,#2F8A4A)"></div>
+    <div style="font-size:22px;font-weight:700">نبتة</div>
+    <div id="boot-msg">جاري تحميل التطبيق…</div>
+    <div style="width:180px;height:4px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden"><div id="boot-bar" style="width:30%;height:100%;background:#F2B705;border-radius:4px;animation:boot 1.2s ease-in-out infinite alternate"></div></div>
+    <div id="boot-err" style="display:none;max-width:420px;font-size:13px;opacity:.85;direction:ltr;word-break:break-word"></div>
+  </div>
+  <style>@keyframes boot{from{margin-left:0}to{margin-left:70%}}</style>
+  <script>
+    (function () {
+      var boot = document.getElementById('boot');
+      window.addEventListener('flutter-first-frame', function () { boot.remove(); });
+      function show(e) {
+        var box = document.getElementById('boot-err');
+        if (!box || !document.getElementById('boot')) return;
+        document.getElementById('boot-msg').textContent = 'حصلت مشكلة في فتح التطبيق. ابعت سكرين شوت للشاشة دي.';
+        box.style.display = 'block';
+        box.textContent = (box.textContent ? box.textContent + ' | ' : '') + String(e && (e.message || e.reason || e)).slice(0, 300) + ' — ' + navigator.userAgent;
+      }
+      window.addEventListener('error', function (e) { show(e.error || e.message); });
+      window.addEventListener('unhandledrejection', function (e) { show(e.reason); });
+      setTimeout(function () {
+        if (document.getElementById('boot')) document.getElementById('boot-msg').textContent = 'التحميل واخد وقت… لو النت بطيء استنى شوية.';
+      }, 20000);
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
