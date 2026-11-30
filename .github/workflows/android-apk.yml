@@ -1,0 +1,50 @@
+# بيبني تطبيق أندرويد (APK) مع كل push، وبينشره كـ Release علشان يبقى ليه لينك تحميل مباشر ثابت:
+# https://github.com/yosseftrend-a11y/nabta-lens/releases/latest/download/Nabta.apk
+name: Android APK
+
+on:
+  push:
+    paths:
+      - "lib/**"
+      - "android/**"
+      - "assets/**"
+      - "test/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build apk --release
+      - run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Nabta.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nabta-apk
+          path: build/app/outputs/flutter-apk/Nabta.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app
+          name: نبتة — دليل معرض النباتات الطبية والعطرية
+          make_latest: true
+          files: build/app/outputs/flutter-apk/Nabta.apk
+          body: |
+            تطبيق أندرويد لدليل معرض النباتات الطبية والعطرية.
+            نزّل Nabta.apk على الموبايل وسطّبه.
