@@ -1,0 +1,36 @@
+# بيبني نسخة الويب من التطبيق وبينشرها على GitHub Pages مع كل push على main:
+# https://yosseftrend-a11y.github.io/nabta-lens/
+name: Web preview
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: web-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build web --release --base-href /nabta-lens/ --no-web-resources-cdn
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: build/web
+          publish_branch: gh-pages
+          force_orphan: true
+          user_name: yosseftrend-a11y
+          user_email: 343128541+yosseftrend-a11y@users.noreply.github.com
+          full_commit_message: نشر نسخة الويب
