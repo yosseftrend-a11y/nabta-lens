@@ -41,7 +41,7 @@ jobs:
           path: build/app/outputs/flutter-apk/Nabta.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: app
+          tag_name: v0.1
           name: نبتة — دليل معرض النباتات الطبية والعطرية
           make_latest: true
           files: build/app/outputs/flutter-apk/Nabta.apk
