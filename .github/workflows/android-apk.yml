@@ -1,6 +1,5 @@
-# بيبني تطبيق أندرويد (APK) مع كل push، علشان يتسطّب على أي موبايل من غير Flutter.
-# من أي فرع: الملف بيتحفظ في صفحة الـ Action (Artifacts).
-# من main: بيتنشر كمان كـ Release اسمه "app-latest".
+# بيبني تطبيق أندرويد (APK) مع كل push، وبينشره كـ Release علشان يبقى ليه لينك تحميل مباشر ثابت:
+# https://github.com/yosseftrend-a11y/nabta-lens/releases/latest/download/Nabta.apk
 name: Android APK
 
 on:
@@ -40,11 +39,12 @@ jobs:
         with:
           name: Nabta-apk
           path: build/app/outputs/flutter-apk/Nabta.apk
-      - if: github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v2
         with:
-          tag_name: app-latest
-          name: Nabta APK (latest)
-          prerelease: true
+          tag_name: app
+          name: نبتة — دليل معرض النباتات الطبية والعطرية
+          make_latest: true
           files: build/app/outputs/flutter-apk/Nabta.apk
-          body: آخر نسخة أندرويد من فرع main. نزّلها على الموبايل وسطّبها.
+          body: |
+            تطبيق أندرويد لدليل معرض النباتات الطبية والعطرية.
+            نزّل Nabta.apk على الموبايل وسطّبه.
