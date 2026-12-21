@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/store.dart';
+import 'core/voice.dart';
 import 'core/tour_controller.dart';
 import 'data/plants.dart';
 import 'ui/plant_screen.dart';
@@ -13,6 +14,7 @@ import 'ui/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  Voice.init();
   final store = await AppStore.load();
   runApp(NabtaApp(store: store));
 }

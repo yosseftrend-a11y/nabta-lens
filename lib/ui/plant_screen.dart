@@ -1,9 +1,10 @@
 import 'dart:math' as math;
+import 'dart:async';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/voice.dart';
 import '../data/plants.dart';
 import 'plant_art.dart';
 import 'theme.dart';
@@ -58,7 +59,8 @@ class PlantScreen extends StatefulWidget {
 class _PlantScreenState extends State<PlantScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _bloom = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   final _tts = FlutterTts();
-  final _player = AudioPlayer();
+  final _voice = Voice();
+  final _subs = <StreamSubscription<void>>[];
   bool _speaking = false;
   bool _usingTts = false;
 
@@ -71,37 +73,44 @@ class _PlantScreenState extends State<PlantScreen> with SingleTickerProviderStat
     _tts.setCompletionHandler(() {
       if (mounted) setState(() => _speaking = false);
     });
-    _player.onPlayerComplete.listen((_) {
-      if (mounted) setState(() => _speaking = false);
-    });
+    _subs
+      ..add(_voice.onComplete.listen((_) {
+        if (mounted && !_usingTts) setState(() => _speaking = false);
+      }))
+      ..add(_voice.onFailed.listen((_) {
+        // التسجيل مش موجود للنبتة دي: نقراها بصوت الموبايل
+        if (mounted && _speaking && !_usingTts) _speakTts();
+      }));
   }
 
   @override
   void dispose() {
     _tts.stop();
-    _player.dispose();
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _voice.dispose();
     _bloom.dispose();
     super.dispose();
   }
 
   Future<void> _speak() async {
     if (_speaking) {
-      if (_usingTts) {
-        await _tts.stop();
-      } else {
-        await _player.stop();
-      }
+      _voice.stop();
+      if (_usingTts) _tts.stop();
       setState(() => _speaking = false);
       return;
     }
-    final p = widget.plant;
     setState(() => _speaking = true);
-    // التسجيل الصوتي بالعامية المصرية؛ لو مش موجود للنبتة دي نرجع لصوت الموبايل.
-    try {
-      _usingTts = false;
-      await _player.play(AssetSource('audio/${p.id}.mp3'));
-      return;
-    } catch (_) {}
+    // التسجيل الصوتي بالعامية المصرية. لازم يبدأ فورًا مع اللمسة من غير أي انتظار قبله،
+    // ولو مش موجود للنبتة دي نرجع لصوت الموبايل.
+    _usingTts = false;
+    if (await _voice.play(widget.plant.id)) return;
+    await _speakTts();
+  }
+
+  Future<void> _speakTts() async {
+    final p = widget.plant;
     try {
       _usingTts = true;
       await _tts.setLanguage('ar-EG');
