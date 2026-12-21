@@ -6,14 +6,17 @@ import '../data/plants.dart';
 /// قواعد قرار فتح كارت النبتة. القيم مبدئية وهتتظبط بعد اختبار الدقة في المعهد.
 class TrackerConfig {
   const TrackerConfig({
-    this.holdMs = 2500,
+    this.holdMs = 1500,
     this.openRadius = 6,
     this.maxOpenRadius = 8,
     this.margin = 2.5,
     this.nearRadius = 15,
     this.unlockDist = 8,
-    this.windowMs = 3000,
+    this.windowMs = 2500,
+    this.walkWindowMs = 1000,
+    this.standWindowMs = 3000,
     this.stillWindowMs = 2000,
+    this.speedWindowMs = 600,
     this.stillSpeed = .7,
   });
 
@@ -32,20 +35,30 @@ class TrackerConfig {
   /// النبتة اللي الزائر قفل كارتها متفتحش تاني غير لما يبعد عنها المسافة دي.
   final double unlockDist;
 
-  /// متوسط قرايات آخر كام ملي ثانية.
+  /// متوسط قرايات آخر كام ملي ثانية (لو الموبايل مبيدّيش السرعة).
   final int windowMs;
+
+  /// لو السرعة معروفة: وهو ماشي نستخدم آخر قرايات بس علشان النقطة تلحقه،
+  /// ووهو واقف نستخدم مدة أطول علشان المكان يثبت.
+  final int walkWindowMs, standWindowMs;
 
   /// الزائر "واقف" لو سرعته في آخر [stillWindowMs] أقل من [stillSpeed] متر/ثانية.
   final int stillWindowMs;
   final double stillSpeed;
+
+  /// لو الـ GPS بيقيس السرعة: متوسطها في آخر المدة دي.
+  final int speedWindowMs;
 }
 
 /// قراية موقع واحدة بالمتر على خريطة المعرض.
 class Fix {
-  const Fix(this.pos, this.accuracy, this.timeMs);
+  const Fix(this.pos, this.accuracy, this.timeMs, {this.speed});
   final Offset pos;
   final double accuracy;
   final int timeMs;
+
+  /// السرعة اللي الـ GPS بيقيسها (متر/ثانية)، أدق بكتير من حسابها من فرق الأماكن.
+  final double? speed;
 }
 
 enum TourPhase { locating, walking, near, locking }
@@ -107,20 +120,34 @@ class Tracker {
 
   void addFix(Fix f) {
     _lastT = f.timeMs;
+    final keep = math.max(cfg.windowMs, math.max(cfg.standWindowMs, cfg.stillWindowMs));
     _fixes
       ..add(f)
-      ..removeWhere((v) => f.timeMs - v.timeMs > cfg.windowMs);
+      ..removeWhere((v) => f.timeMs - v.timeMs > keep);
+
+    final speed = _measuredSpeed;
+    var win = speed == null ? cfg.windowMs : (speed < cfg.stillSpeed ? cfg.standWindowMs : cfg.walkWindowMs);
+    if (speed != null && speed < cfg.stillSpeed) {
+      // واقف: نحسب من القرايات اللي من ساعة ما وقف بس، مش وهو لسه ماشي
+      for (final v in _fixes.reversed) {
+        if ((v.speed ?? 0) >= cfg.stillSpeed) {
+          win = math.max(0, math.min(win, f.timeMs - v.timeMs - 1));
+          break;
+        }
+      }
+    }
 
     // متوسط مرجّح: القراية الأدق ليها وزن أكبر
     double sw = 0, sx = 0, sy = 0;
     for (final v in _fixes) {
+      if (f.timeMs - v.timeMs > win) continue;
       final w = 1 / math.pow(math.max(1, v.accuracy), 2);
       sw += w;
       sx += v.pos.dx * w;
       sy += v.pos.dy * w;
     }
     position = Offset(sx / sw, sy / sw);
-    final accs = _fixes.map((v) => v.accuracy).toList()..sort();
+    final accs = [for (final v in _fixes) if (f.timeMs - v.timeMs <= win) v.accuracy]..sort();
     accuracy = accs[accs.length ~/ 2];
 
     _track
@@ -129,7 +156,18 @@ class Tracker {
     evaluate();
   }
 
+  /// متوسط السرعة اللي الـ GPS قاسها في آخر [TrackerConfig.speedWindowMs]، لو متاحة.
+  double? get _measuredSpeed {
+    final v = [
+      for (final x in _fixes)
+        if (_lastT - x.timeMs <= cfg.speedWindowMs && x.speed != null && x.speed! >= 0) x.speed!
+    ];
+    return v.isEmpty ? null : v.reduce((a, b) => a + b) / v.length;
+  }
+
   bool get isStanding {
+    final speed = _measuredSpeed;
+    if (speed != null) return speed < cfg.stillSpeed;
     if (_track.length < 2) return true;
     final a = _track.first, b = _track.last;
     final dt = (b.t - a.t) / 1000;

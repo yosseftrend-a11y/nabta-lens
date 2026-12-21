@@ -26,7 +26,7 @@ class WelcomeScreen extends StatelessWidget {
         for (final (i, (t, s)) in const [
           ('اسمح بالموقع', 'علشان التطبيق يعرف إنت فين في المعرض.'),
           ('اتمشى براحتك', 'الخريطة بتوريك أقرب نبتة ليك.'),
-          ('اقف جنب النبتة', 'ثانيتين، وكارتها يفتح لوحده.'),
+          ('اقف جنب النبتة', 'لحظة، وكارتها يفتح لوحده.'),
         ].indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),

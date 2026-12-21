@@ -12,8 +12,11 @@ import 'theme.dart';
 
 /// شاشة الجولة: الخريطة فوق، ولوحة الحالة تحتها (أو جنبها على الشاشات الكبيرة).
 class TourScreen extends StatefulWidget {
-  const TourScreen({super.key, required this.controller, required this.openPlant});
+  const TourScreen({super.key, required this.controller, required this.openPlant, this.onHome});
   final TourController controller;
+
+  /// يرجّع لشاشة الترحيب.
+  final VoidCallback? onHome;
 
   /// بيفتح كارت النبتة كدايرة بتكبر من النقطة دي.
   final Future<void> Function(String plantId, Offset from, {bool auto}) openPlant;
@@ -56,7 +59,7 @@ class TourScreenState extends State<TourScreen> {
         );
         final sheet = _StatusSheet(controller: c, openPlant: widget.openPlant);
         return Column(children: [
-          _TopBar(controller: c),
+          _TopBar(controller: c, onHome: widget.onHome),
           if (c.mode == TourMode.demo) _DemoBar(controller: c),
           Expanded(
             child: LayoutBuilder(
@@ -85,8 +88,9 @@ class TourScreenState extends State<TourScreen> {
 }
 
 class _TopBar extends StatelessWidget {
-  const _TopBar({required this.controller});
+  const _TopBar({required this.controller, this.onHome});
   final TourController controller;
+  final VoidCallback? onHome;
 
   @override
   Widget build(BuildContext context) {
@@ -96,9 +100,23 @@ class _TopBar extends StatelessWidget {
       color: c.deep,
       padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 10, 16, 12),
       child: Row(children: [
-        const LeafLogo(),
-        const SizedBox(width: 10),
-        Expanded(child: Text('معرض النباتات الطبية والعطرية', style: display(16, color: NColors.onDeep, weight: 600, height: 1.3))),
+        Expanded(
+          child: Semantics(
+            button: onHome != null,
+            label: 'الرئيسية',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onHome,
+              child: Row(children: [
+                const LeafLogo(),
+                const SizedBox(width: 10),
+                Expanded(
+                    child: Text('معرض النباتات الطبية والعطرية',
+                        style: display(16, color: NColors.onDeep, weight: 600, height: 1.3))),
+              ]),
+            ),
+          ),
+        ),
         const SizedBox(width: 10),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),

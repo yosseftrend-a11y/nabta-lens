@@ -77,4 +77,24 @@ void main() {
       ..addFix(const Fix(Offset(20, 0), 20, 500));
     expect(t.position!.dx, lessThan(1));
   });
+
+  test('لو الـ GPS بيقيس السرعة: المشي جنب النبتة مبيفتحش، والوقوف بيفتح بسرعة', () {
+    final t = <String>[];
+    final tr = Tracker(positions: plants, onOpen: t.add);
+    var now = 0;
+    // ماشي بسرعة ١٫٣ م/ث جنب النعناع، والمكان بيتهز شوية
+    for (var x = 0.0; x <= 22; x += 1.3) {
+      now += 1000;
+      tr.addFix(Fix(Offset(x, 11 + (now % 3000 == 0 ? 1 : -1)), 5, now, speed: 1.3));
+    }
+    expect(t, isEmpty);
+    // رجع وقف جنبها
+    final arrive = now;
+    while (t.isEmpty && now - arrive < 10000) {
+      now += 1000;
+      tr.addFix(Fix(Offset(11 + (now % 2000 == 0 ? 1.5 : -1.5), 10), 5, now, speed: .1));
+    }
+    expect(t, ['mint']);
+    expect(now - arrive, lessThanOrEqualTo(3000));
+  });
 }

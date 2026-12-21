@@ -52,7 +52,7 @@ class TourController extends ChangeNotifier {
   Offset truth = const Offset(30.5, 39);
   Offset? target;
   double noise = 3;
-  static const walkSpeed = 2.4; // متر/ثانية
+  static const walkSpeed = 3.0; // متر/ثانية
 
   Timer? _moveTimer, _emitTimer, _flashTimer;
   StreamSubscription<Position>? _gpsSub;
@@ -113,14 +113,20 @@ class TourController extends ChangeNotifier {
       notifyListeners();
     });
     _emitDemoFix();
-    _emitTimer = Timer.periodic(const Duration(milliseconds: 500), (_) => _emitDemoFix());
+    _emitTimer = Timer.periodic(const Duration(milliseconds: 250), (_) => _emitDemoFix());
     notifyListeners();
   }
+
+  // خطأ الـ GPS في الحقيقة بيتحرك ببطء مش بينط كل قراية
+  Offset _err = Offset.zero;
 
   double _gauss() => math.sqrt(-2 * math.log(1 - _rand.nextDouble())) * math.cos(2 * math.pi * _rand.nextDouble());
 
   void _emitDemoFix() {
-    tracker.addFix(Fix(truth + Offset(_gauss(), _gauss()) * (noise * .6), noise * 1.4 + 1.5, _now));
+    const a = .94; // ≈ ٤ ثواني مع قراية كل ربع ثانية
+    _err = _err * a + Offset(_gauss(), _gauss()) * (noise * .6 * math.sqrt(1 - a * a));
+    final speed = (target == null ? 0.0 : walkSpeed) + _gauss().abs() * .15;
+    tracker.addFix(Fix(truth + _err, noise * 1.4 + 1.5, _now, speed: speed));
     notifyListeners();
   }
 
@@ -137,6 +143,31 @@ class TourController extends ChangeNotifier {
   }
 
   // ---------------- الجولة الحقيقية ----------------
+  bool get gpsRunning => mode == TourMode.gps && problem == TourProblem.none;
+
+  /// لو الإذن متاح من قبل، نبدأ نحدد المكان من غير ما نسأل الزائر.
+  Future<void> warmUp() async {
+    if (!hasRealLocations || mode != TourMode.none) return;
+    try {
+      final perm = await Geolocator.checkPermission();
+      if (mode == TourMode.none && (perm == LocationPermission.always || perm == LocationPermission.whileInUse)) {
+        await startGps();
+      }
+    } catch (_) {}
+  }
+
+  bool _speedSeen = false;
+
+  void _addPosition(Position p) {
+    final v = _proj!.toLocal(p.latitude, p.longitude) - _shift;
+    // iOS بيبعت -1 لما السرعة مش معروفة
+    // المتصفح بيبعت صفر لما مش عارف السرعة، فمنصدقهاش غير لو قاس سرعة فعلًا قبل كده
+    if (p.speed > 0) _speedSeen = true;
+    final ok = p.speed >= 0 && (p.speedAccuracy <= 0 || p.speedAccuracy < 1.5) && (!kIsWeb || _speedSeen);
+    tracker.addFix(Fix(v, p.accuracy, _now, speed: ok ? p.speed : null));
+    notifyListeners();
+  }
+
   Future<void> startGps() async {
     if (!hasRealLocations) {
       startDemo('أماكن النباتات الحقيقية لسه متسجلتش، فده عرض تجريبي. دوس على الخريطة علشان تمشي.');
@@ -162,11 +193,17 @@ class TourController extends ChangeNotifier {
     }
     problem = TourProblem.none;
     notifyListeners();
-    _gpsSub = Geolocator.getPositionStream(locationSettings: _settings()).listen((p) {
-      final v = _proj!.toLocal(p.latitude, p.longitude) - _shift;
-      tracker.addFix(Fix(v, p.accuracy, _now));
-      notifyListeners();
-    }, onError: (_) {
+    // آخر مكان معروف بيظهر فورًا لحد ما أول قراية جديدة توصل
+    if (!kIsWeb) {
+      try {
+        final last = await Geolocator.getLastKnownPosition();
+        if (last != null && DateTime.now().difference(last.timestamp).inSeconds < 20 && mode == TourMode.gps) {
+          _addPosition(last);
+        }
+      } catch (_) {}
+    }
+    if (mode != TourMode.gps) return;
+    _gpsSub = Geolocator.getPositionStream(locationSettings: _settings()).listen(_addPosition, onError: (_) {
       problem = TourProblem.serviceOff;
       notifyListeners();
     });
@@ -174,7 +211,7 @@ class TourController extends ChangeNotifier {
 
   static LocationSettings _settings() => switch (defaultTargetPlatform) {
         TargetPlatform.android => AndroidSettings(
-            accuracy: LocationAccuracy.best, distanceFilter: 0, intervalDuration: const Duration(seconds: 1)),
+            accuracy: LocationAccuracy.best, distanceFilter: 0, intervalDuration: const Duration(milliseconds: 500)),
         TargetPlatform.iOS => AppleSettings(
             accuracy: LocationAccuracy.best,
             distanceFilter: 0,

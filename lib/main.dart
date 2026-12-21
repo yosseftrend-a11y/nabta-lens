@@ -27,7 +27,15 @@ class NabtaApp extends StatefulWidget {
 
 class _NabtaAppState extends State<NabtaApp> {
   late final TourController _tour = TourController(widget.store);
-  late bool _welcome = !widget.store.seenWelcome;
+  // شاشة الترحيب بتظهر مع كل فتحة للتطبيق
+  bool _welcome = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // لو إذن الموقع متاح من قبل، نبدأ نحدد المكان والزائر لسه على شاشة الترحيب
+    _tour.warmUp();
+  }
 
   @override
   void dispose() {
@@ -36,8 +44,11 @@ class _NabtaAppState extends State<NabtaApp> {
   }
 
   void _leaveWelcome({required bool demo}) {
-    widget.store.markWelcomeSeen();
-    demo ? _tour.startDemo() : _tour.startGps();
+    if (demo) {
+      _tour.startDemo();
+    } else if (!_tour.gpsRunning) {
+      _tour.startGps();
+    }
     setState(() => _welcome = false);
   }
 
@@ -53,16 +64,17 @@ class _NabtaAppState extends State<NabtaApp> {
       darkTheme: buildTheme(Brightness.dark),
       home: _welcome
           ? WelcomeScreen(onStart: () => _leaveWelcome(demo: false), onDemo: () => _leaveWelcome(demo: true))
-          : HomeShell(controller: _tour, store: widget.store),
+          : HomeShell(controller: _tour, store: widget.store, onHome: () => setState(() => _welcome = true)),
     );
   }
 }
 
 /// الجولة + كل النباتات، بتبويبين تحت.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.controller, required this.store});
+  const HomeShell({super.key, required this.controller, required this.store, this.onHome});
   final TourController controller;
   final AppStore store;
+  final VoidCallback? onHome;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -104,7 +116,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: _tab, children: [
-        TourScreen(key: _tourKey, controller: widget.controller, openPlant: _openPlant),
+        TourScreen(key: _tourKey, controller: widget.controller, openPlant: _openPlant, onHome: widget.onHome),
         PlantsScreen(
           openPlant: _openPlant,
           openTeam: () => Navigator.of(context)

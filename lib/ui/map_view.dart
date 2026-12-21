@@ -20,7 +20,15 @@ class MapView extends StatefulWidget {
 class MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
   late final AnimationController _pulse =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..repeat();
+  final _visitor = _SmoothVisitor();
   _Fit? _fit;
+
+  @override
+  void initState() {
+    super.initState();
+    // مع كل فريم النقطة بتتزحلق ناحية المكان الجديد بدل ما تنط
+    _pulse.addListener(() => _visitor.step(widget.controller.position, widget.controller.accuracy));
+  }
 
   @override
   void dispose() {
@@ -60,7 +68,7 @@ class MapViewState extends State<MapView> with SingleTickerProviderStateMixin {
           onTapUp: _onTap,
           child: CustomPaint(
             size: Size.infinite,
-            painter: _MapPainter(widget.controller, _pulse, colors, Directionality.of(context)),
+            painter: _MapPainter(widget.controller, _pulse, colors, Directionality.of(context), _visitor),
           ),
         ),
       );
@@ -79,9 +87,36 @@ class _Fit {
   Offset toWorld(Offset s) => (s - origin) / scale;
 }
 
+/// مكان الزائر اللي بيترسم: بيتحرك بنعومة ناحية آخر مكان محسوب.
+class _SmoothVisitor {
+  Offset? pos;
+  double acc = 3;
+  final _clock = Stopwatch()..start();
+  int _last = 0;
+
+  void step(Offset? target, double? targetAcc) {
+    final now = _clock.elapsedMilliseconds, dt = (now - _last).clamp(0, 100) / 1000;
+    _last = now;
+    if (target == null) {
+      pos = null;
+      return;
+    }
+    final p = pos;
+    if (p == null || (target - p).distance > 25) {
+      pos = target;
+      acc = targetAcc ?? 3;
+      return;
+    }
+    final k = 1 - math.exp(-dt / .18);
+    pos = Offset.lerp(p, target, k);
+    acc += ((targetAcc ?? acc) - acc) * k;
+  }
+}
+
 class _MapPainter extends CustomPainter {
-  _MapPainter(this.c, this.pulse, this.colors, this.dir) : super(repaint: Listenable.merge([c, pulse]));
+  _MapPainter(this.c, this.pulse, this.colors, this.dir, this.visitor) : super(repaint: Listenable.merge([c, pulse]));
   final TourController c;
+  final _SmoothVisitor visitor;
   final Animation<double> pulse;
   final NColors colors;
   final TextDirection dir;
@@ -187,9 +222,9 @@ class _MapPainter extends CustomPainter {
     }
 
     // الزائر
-    final pos = c.position;
+    final pos = visitor.pos ?? c.position;
     if (pos != null) {
-      final s = f.toScreen(pos), acc = (c.accuracy ?? 3) * f.scale, t = pulse.value;
+      final s = f.toScreen(pos), acc = (visitor.pos == null ? c.accuracy ?? 3 : visitor.acc) * f.scale, t = pulse.value;
       canvas
         ..drawCircle(s, math.max(10, acc), Paint()..color = NColors.sun.withValues(alpha: .2))
         ..drawCircle(
