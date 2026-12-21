@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,7 +58,9 @@ class PlantScreen extends StatefulWidget {
 class _PlantScreenState extends State<PlantScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _bloom = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   final _tts = FlutterTts();
+  final _player = AudioPlayer();
   bool _speaking = false;
+  bool _usingTts = false;
 
   @override
   void initState() {
@@ -68,26 +71,41 @@ class _PlantScreenState extends State<PlantScreen> with SingleTickerProviderStat
     _tts.setCompletionHandler(() {
       if (mounted) setState(() => _speaking = false);
     });
+    _player.onPlayerComplete.listen((_) {
+      if (mounted) setState(() => _speaking = false);
+    });
   }
 
   @override
   void dispose() {
     _tts.stop();
+    _player.dispose();
     _bloom.dispose();
     super.dispose();
   }
 
   Future<void> _speak() async {
     if (_speaking) {
-      await _tts.stop();
+      if (_usingTts) {
+        await _tts.stop();
+      } else {
+        await _player.stop();
+      }
       setState(() => _speaking = false);
       return;
     }
     final p = widget.plant;
+    setState(() => _speaking = true);
+    // التسجيل الصوتي بالعامية المصرية؛ لو مش موجود للنبتة دي نرجع لصوت الموبايل.
     try {
+      _usingTts = false;
+      await _player.play(AssetSource('audio/${p.id}.mp3'));
+      return;
+    } catch (_) {}
+    try {
+      _usingTts = true;
       await _tts.setLanguage('ar-EG');
       await _tts.setSpeechRate(.45);
-      setState(() => _speaking = true);
       await _tts.speak('${p.name}. ${p.about} ${p.uses.join('. ')}');
     } catch (_) {
       if (mounted) setState(() => _speaking = false);
