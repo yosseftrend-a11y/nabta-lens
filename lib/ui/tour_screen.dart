@@ -256,7 +256,7 @@ class _StatusSheet extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 8),
-        Text('اقف مكانك ثانيتين وكارتها هيفتح لوحده.', style: TextStyle(fontSize: 13, color: c.muted)),
+        Text('اقف مكانك لحظة وكارتها هيفتح لوحده.', style: TextStyle(fontSize: 13, color: c.muted)),
       ]);
     } else if (st.phase == TourPhase.near) {
       final near = st.nearby.where((n) => n.distance <= 19).take(3).toList();

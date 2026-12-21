@@ -162,11 +162,14 @@ class _MapPainter extends CustomPainter {
         ..drawRect(rect(0, 18.2, 60, 4.6), path)
         ..drawRect(rect(29, 0, 4.6, 41), path);
     }
+    final titles = <Rect>[];
     for (final e in w.zoneRects.entries) {
       final r = rect(e.value.x, e.value.y, e.value.w, e.value.h);
       canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(14)),
           Paint()..color = Color.lerp(e.key.tint, const Color(0xFF0C1610), colors.bedDim)!);
-      _text(canvas, e.key.name, Offset(r.center.dx, r.top + 16), 13, colors.muted);
+      final title = Offset(r.center.dx, r.top + 16);
+      _text(canvas, e.key.name, title, 13, colors.muted);
+      titles.add(Rect.fromCenter(center: title, width: 120, height: 22));
     }
     if (w.demo) _text(canvas, 'المدخل', f.toScreen(const Offset(31.3, 40)), 12, colors.muted);
 
@@ -196,6 +199,7 @@ class _MapPainter extends CustomPainter {
       if (st.phase != TourPhase.locating && st.nearest != null) st.nearest!.plant.id,
       if (c.flashId != null) c.flashId!,
     };
+    final labels = <(String, Offset)>[];
     for (final e in w.positions.entries) {
       final s = f.toScreen(e.value), on = hot.contains(e.key);
       canvas
@@ -218,9 +222,8 @@ class _MapPainter extends CustomPainter {
             ..cubicTo(-5.4, 3.4, -5.4, -2.8, 0, -6.5),
           Paint()..color = on ? colors.bg : colors.leaf);
       canvas.restore();
-      if (on) _text(canvas, plantsById[e.key]!.shortName, s - const Offset(0, 27), 14, colors.ink, weight: FontWeight.w700);
+      if (on) labels.add((plantsById[e.key]!.shortName, s));
     }
-
     // الزائر
     final pos = visitor.pos ?? c.position;
     if (pos != null) {
@@ -249,6 +252,29 @@ class _MapPainter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeWidth = 3
               ..color = const Color(0xFF1B2A12));
+    }
+
+    // اسم النبتة في كبسولة فوق الدبوس، ولو هيركب على اسم الحوض ينزل تحته
+    for (final (name, s) in labels) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: name,
+          style: TextStyle(fontFamily: kDisplay, fontSize: 14, fontVariations: const [FontVariation('wght', 700)], color: colors.ink),
+        ),
+        textDirection: dir,
+      )..layout();
+      Rect box(Offset c) => Rect.fromCenter(center: c, width: tp.width + 16, height: tp.height + 6);
+      var r = box(s - Offset(0, 22 + tp.height / 2));
+      if (titles.any((t) => t.overlaps(r))) r = box(s + Offset(0, 22 + tp.height / 2));
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(r, const Radius.circular(99)), Paint()..color = colors.bg.withValues(alpha: .95));
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(r, const Radius.circular(99)),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = colors.leaf);
+      tp.paint(canvas, r.center - Offset(tp.width / 2, tp.height / 2));
     }
   }
 
